@@ -46,12 +46,7 @@ class _EmptyCookies(CurlCookies):
         return []
 
     @override
-    def update_cookies_from_curl(self, morsels: list[CurlMorsel]) -> None:
-        return None
-
-    @override
     def update_cookies_from_curl_changes(self, changes: list[bytes]) -> None:
-        # The write path `curl_cffi` uses since 0.16.0; the one above is kept for older versions.
         return None
 
 
@@ -137,14 +132,11 @@ class _CurlImpersonateResponse(HttpResponse):
             yield chunk
 
     async def aclose(self) -> None:
-        # Reading a body after its transfer is cancelled would raise the `CancelledError` of the transfer.
+        # `curl_cffi` returns an empty body to a read after the response is closed.
         if self._content is None:
             self._consumed = True
-        # `aclose` of `curl_cffi` waits for the rest of the body, while cancelling the transfer closes its connection.
-        transfer = self._response.astream_task
-        if isinstance(transfer, asyncio.Task):
-            transfer.cancel()
-            await asyncio.wait([transfer])
+        # Aborts the transfer if the body hasn't fully arrived yet.
+        await self._response.aclose()
 
 
 @docs_group('HTTP clients')
