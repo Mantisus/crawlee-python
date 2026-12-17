@@ -143,8 +143,8 @@ class ServiceLocator:
     def reset(self) -> None:
         """Drop the services, so that they can be set again, for example between tests.
 
-        The event manager and the cache of opened storages are shared by the whole process, so they are dropped too. The
-        event manager isn't stopped.
+        The event manager and the cache of opened storages are shared by the whole process, so a call on any service
+        locator drops them too. The event manager isn't stopped.
 
         Raises:
             RuntimeError: If called within the methods of a crawler.
