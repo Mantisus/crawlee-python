@@ -137,7 +137,7 @@ async def test_persistent_context_keeps_launch_user_agent() -> None:
     mocked_browser_type = AsyncMock()
     mocked_browser_type.name = 'chromium'
     context = AsyncMock(spec=BrowserContext)
-    context.new_page.return_value = AsyncMock(spec=Page)
+    context.new_page.return_value = AsyncMock(spec=Page, context=context)
     mocked_browser_type.launch_persistent_context.return_value = context
     browser = PlaywrightPersistentBrowser(
         mocked_browser_type, None, browser_launch_options={'user_agent': 'Launch/1.0'}
@@ -147,6 +147,7 @@ async def test_persistent_context_keeps_launch_user_agent() -> None:
     await controller.new_page()
 
     assert mocked_browser_type.launch_persistent_context.call_args.kwargs['user_agent'] == 'Launch/1.0'
+    context.new_cdp_session.assert_not_called()
 
 
 async def test_user_agent_data_follows_generated_client_hints() -> None:
