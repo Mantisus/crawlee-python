@@ -8,20 +8,21 @@ import crawlee.errors
 def _get_only_innermost_exception(error: BaseException) -> BaseException:
     """Get innermost exception by following __cause__ and __context__ attributes of exception.
 
-    If the innermost exception is UserHandlerTimeoutError, return whatever caused that if possible.
+    If the innermost exception is `UserHandlerTimeoutError`, return whatever caused that if possible. If the chain ends
+    in a loop, return the first exception of the loop.
     """
-    if type(error) is crawlee.errors.UserHandlerTimeoutError:
-        if error.__cause__:
-            return error.__cause__
-        if error.__context__:
-            return error.__context__
-        return error
+    visited_ids: set[int] = set()
 
-    if error.__cause__:
-        return _get_only_innermost_exception(error.__cause__)
-    if error.__context__:
-        return _get_only_innermost_exception(error.__context__)
-    # No __cause__ and no __context__, this is as deep as it can get.
+    # Raising the cause of a wrapper exception while handling the wrapper links the two into a loop.
+    while id(error) not in visited_ids:
+        visited_ids.add(id(error))
+        chained_error = error.__cause__ or error.__context__
+        if chained_error is None:
+            return error
+        if type(error) is crawlee.errors.UserHandlerTimeoutError:
+            return chained_error
+        error = chained_error
+
     return error
 
 

@@ -1742,15 +1742,6 @@ class BasicCrawler(_ServiceScopedCrawler, Generic[TCrawlingContext, TStatisticsS
 
         return ''.join(used_traceback_parts).strip('\n')
 
-    def _get_only_inner_most_exception(self, error: BaseException) -> BaseException:
-        """Get innermost exception by following __cause__ and __context__ attributes of exception."""
-        if error.__cause__:
-            return self._get_only_inner_most_exception(error.__cause__)
-        if error.__context__:
-            return self._get_only_inner_most_exception(error.__context__)
-        # No __cause__ and no __context__, this is as deep as it can get.
-        return error
-
     def _prepare_send_request_function(
         self,
         session: ISession,

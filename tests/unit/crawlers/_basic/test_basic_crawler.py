@@ -5087,6 +5087,30 @@ async def test_reduced_logs_from_time_out_in_request_handler(caplog: pytest.LogC
     assert found_timeout_message, 'Expected log message about request handler error was not found.'
 
 
+async def test_reraised_cause_keeps_crawling(caplog: pytest.LogCaptureFixture) -> None:
+    """A handler that raises the cause of a wrapper error fails only its own request, and the retry logs the cause."""
+    crawler = BasicCrawler(configure_logging=False, max_request_retries=1)
+    original_error = ValueError('Original error')
+
+    @crawler.router.default_handler
+    async def handler(context: BasicCrawlingContext) -> None:
+        if context.request.url == 'https://b.placeholder.com':
+            return
+        try:
+            raise RuntimeError('Wrapper error') from original_error
+        except RuntimeError as wrapper_error:
+            raise original_error from wrapper_error
+
+    with caplog.at_level(logging.WARNING, logger='crawlee'):
+        stats = await crawler.run(['https://a.placeholder.com', 'https://b.placeholder.com'])
+
+    assert stats.requests_succeeded == 1
+    assert stats.requests_failed == 1
+    messages = [record.getMessage() for record in caplog.records]
+    [retry_message] = [message for message in messages if message.startswith('Retrying request')]
+    assert retry_message.endswith('raise original_error from wrapper_error')
+
+
 async def test_status_message_callback() -> None:
     """Test that status message callback is called with the correct message."""
     status_message_callback = AsyncMock()
